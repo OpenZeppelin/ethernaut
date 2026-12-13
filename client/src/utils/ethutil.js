@@ -243,6 +243,22 @@ export const getGasFeeDetails = async (network, multiplier) => {
   }
 }
 
+// EIP-7825 caps the gas limit of a single transaction at 2^24
+const MAX_TX_GAS = 16777216;
+const INSTANCE_GAS_BUFFER = 1.2;
+
+// Gas limit for createLevelInstance: estimate it on the current network with a buffer,
+// never below the static fallback, and fall back to it if estimation fails
+export const getInstanceGas = async (network, tx, fallbackGas) => {
+  try {
+    const estimatedGas = await network.web3.eth.estimateGas(tx);
+    const bufferedGas = Math.ceil(estimatedGas * INSTANCE_GAS_BUFFER);
+    return Math.min(Math.max(bufferedGas, fallbackGas), MAX_TX_GAS);
+  } catch (error) {
+    return fallbackGas;
+  }
+}
+
 export const getNetworkFromId = (networkId) => {
   const networkObjectsList = Object.values(NETWORKS_INGAME);
   for (let network of networkObjectsList)

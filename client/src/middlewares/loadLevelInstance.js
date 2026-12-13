@@ -1,7 +1,7 @@
 import * as ethutil from '../utils/ethutil';
 import * as actions from '../actions';
 import { loadTranslations } from '../utils/translations';
-import { getGasFeeDetails } from '../utils/ethutil'
+import { getGasFeeDetails, getInstanceGas } from '../utils/ethutil'
 import { verifyContract } from '../utils/contractutil';
 
 let language = localStorage.getItem('lang');
@@ -44,10 +44,22 @@ const loadLevelInstance = (store) => (next) => (action) => {
       parseFloat(action.level.deployFunds, 10).toString(),
       'ether'
     );
-    getGasFeeDetails(state.network, 2).then(gasFeeDetails => {
-      state.contracts.ethernaut
+    const ethernaut = state.contracts.ethernaut;
+    const estimateTx = {
+      from: state.player.address,
+      to: ethernaut.address,
+      data: ethernaut.contract.methods
+        .createLevelInstance(action.level.deployedAddress)
+        .encodeABI(),
+      value: deployFunds,
+    };
+    Promise.all([
+      getGasFeeDetails(state.network, 2),
+      getInstanceGas(state.network, estimateTx, 1.8 * estimate),
+    ]).then(([gasFeeDetails, gas]) => {
+      ethernaut
         .createLevelInstance(action.level.deployedAddress, {
-          gas: 1.8 * estimate.toString(),
+          gas,
           ...gasFeeDetails,
           from: state.player.address,
           value: deployFunds,
